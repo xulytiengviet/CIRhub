@@ -1,0 +1,19 @@
+{
+  "schema": "cir.electro/1",
+  "origin": "synthetic",
+  "session": "synth-001",
+  "device": "sim-adc",
+  "start_sample": 0,
+  "sample_rate_hz": 2000,
+  "coupling": "STABLE",
+  "drift_uv": 0,
+  "samples": [
+    -10,
+    -8,
+    -1,
+    0,
+    1,
+    8,
+    10
+  ]
+}

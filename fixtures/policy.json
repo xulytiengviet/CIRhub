@@ -1,0 +1,10 @@
+{
+  "calibration_id": "sim-cal-1",
+  "gain_uv_per_count": 10,
+  "offset_uv": 0,
+  "max_drift_uv": 5,
+  "max_clipped_ppm": 0,
+  "threshold_uv": 40,
+  "scale_uv": 100,
+  "budget_uv": 20
+}

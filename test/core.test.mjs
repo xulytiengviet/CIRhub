@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {pack27,unpack27,packStream,unpackStream,crtSplit,crtJoin,ternaryDot,bytesTo27,bytesFrom27} from '../src/math.mjs';
+import {canonical,digest} from '../src/trace.mjs';
+import {execute,verify,fixture} from '../src/runtime.mjs';
+import {project,verifyProjection,transportText,recoverText} from '../src/cvnss.mjs';
+test('all 27 trit triples',()=>{for(let n=0;n<27;n++)assert.equal(pack27(unpack27(n)),n);});
+test('all CRT 108 states',()=>{for(let k=0;k<108;k++)assert.equal(crtJoin(...crtSplit(k)),k);});
+test('pack stream canonical padding',()=>{for(let n=0;n<30;n++){const a=Array.from({length:n},(_,i)=>i%3-1);assert.deepEqual(unpackStream(packStream(a)),a);}assert.throws(()=>unpackStream({length:1,indices:[26]}));});
+test('all bytes and Unicode including BOM',()=>{const a=Uint8Array.from({length:256},(_,i)=>i);assert.deepEqual(bytesFrom27(bytesTo27(a)),a);const s='\uFEFFTôi yêu tiếng Việt 🧪';assert.equal(recoverText(transportText(s)),s);assert.throws(()=>transportText('\uD800'));});
+test('integer ternary dot',()=>{assert.equal(ternaryDot([-1,0,1],[-128,127,127]),255);assert.throws(()=>ternaryDot([2],[1]));});
+test('canonical rejects unsafe/sparse',()=>{assert.equal(digest({b:2,a:1}),digest({a:1,b:2}));for(const x of [NaN,Infinity,-0,1.5,undefined,Array(2)])assert.throws(()=>canonical(x));});
+test('synthetic end to end and replay',()=>{const f=fixture(),r=execute(f.raw,f.policy);assert.equal(r.decision.status,'ACCEPT');assert.deepEqual(r.stages.at(-1).output.indices,[0,14,22].map((_,i)=>pack27([[-1,-1,0],[0,0,1],[1,0,0]][i])));assert.equal(verify(JSON.parse(JSON.stringify(r)),r.root).anchored,true);assert.equal(verify(r).anchored,false);});
+test('tamper and trusted-root mismatch',()=>{const f=fixture(),r=execute(f.raw,f.policy);const x=structuredClone(r);x.stages[0].output.samples[0]=7;assert.throws(()=>verify(x));assert.throws(()=>verify(r,'0'.repeat(64)));});
+test('quality fail closed',()=>{for(const state of ['UNKNOWN','LOST','DEGRADED']){const f=fixture();f.raw.coupling=state;const r=execute(f.raw,f.policy);assert.equal(r.decision.status,'ABSTAIN');assert.equal(r.stages.length,2);assert.equal(verify(r).replay,true);}const f=fixture();f.raw.samples[0]=32767;assert.equal(execute(f.raw,f.policy).decision.status,'ABSTAIN');});
+test('error budget fail closed',()=>{const f=fixture();f.policy.budget_uv=19;const r=execute(f.raw,f.policy);assert.equal(r.decision.status,'ABSTAIN');assert.equal(r.stages.at(-1).output.trits,null);});
+test('reject invalid packet',()=>{const f=fixture();f.raw.samples=[32768];assert.throws(()=>execute(f.raw,f.policy));f.raw.samples=[1];f.raw.extra=1;assert.throws(()=>execute(f.raw,f.policy));});
+test('licensed oracle integration',{skip:!process.env.CVNSS_ORACLE},async()=>{const path=process.env.CVNSS_ORACLE,p=await project(path,'Tôi yêu tiếng Việt','cqn');assert.equal(await verifyProjection(path,p),'Tôi yêu tiếng Việt');});
